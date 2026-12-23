@@ -1,4 +1,4 @@
-# GeoVerio for Postman · 0.1.0
+# GeoVerio for Postman · 0.1.1
 
 Six requests for four services, with a private environment template and response checks. This repository contains no credentials. The examples use a fixed set of HTTPS hosts and inherit bearer authentication at collection level.
 
@@ -23,3 +23,7 @@ Treat displayed amounts as examples. Avoid customer records in shared requests. 
 ## Offline verification
 
 Run `node test.mjs` with Node.js 20 or later. No dependencies or API key are required. The local harness exercises the scripts with valid and invalid fixtures, including rate limiting and an inline batch error. It does not emulate Postman transport, import or authentication.
+
+## License
+
+[MIT](LICENSE)

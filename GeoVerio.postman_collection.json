@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "GeoVerio | Developer requests",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Six authenticated calls across four GeoVerio services. Set GEOVERIO_API_KEY locally in the private environment. Each call uses project quota. Self lookup sends the runner’s public IP. Batch lookup can use multiple units. See https://www.geoverio.com/docs."
   },
