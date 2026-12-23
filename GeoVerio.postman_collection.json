@@ -1,0 +1,262 @@
+{
+  "info": {
+    "name": "GeoVerio | Developer requests",
+    "version": "0.1.0",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Six authenticated calls across four GeoVerio services. Set GEOVERIO_API_KEY locally in the private environment. Each call uses project quota. Self lookup sends the runner’s public IP. Batch lookup can use multiple units. See https://www.geoverio.com/docs."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{GEOVERIO_API_KEY}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const key = pm.environment.get('GEOVERIO_API_KEY');",
+          "if (!key || !key.trim()) {",
+          "  pm.execution.skipRequest();",
+          "} else {",
+          "  pm.variables.set('GEOVERIO_API_KEY', key.trim());",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "IP Lookup | Public address",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://ip.geoverio.com/v1/ip/8.8.8.8",
+        "description": "Inspect network context for a public DNS address. Adjust the expected IP below when changing the input.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  check(typeof d.ip === 'string' && d.ip.length > 0, 'Missing IP');",
+              "  check([4, 6].includes(d.version), 'Expected IPv4 or IPv6');",
+              "  check(d.ip === '8.8.8.8', 'Unexpected IP');",
+              "  check(d.network && typeof d.network === 'object', 'Missing network');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "IP Lookup | Caller",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://ip.geoverio.com/v1/ip/self",
+        "description": "Returns the public IP visible to the API. This may be the runner or proxy address.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  check(typeof d.ip === 'string' && d.ip.length > 0, 'Missing IP');",
+              "  check([4, 6].includes(d.version), 'Expected IPv4 or IPv6');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "IP Lookup | Batch",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://ip.geoverio.com/v1/ip/batch",
+        "description": "Two public addresses. Check each result for inline errors, even with a successful HTTP status.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ips\": [\n    \"8.8.8.8\",\n    \"1.1.1.1\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  const expected = JSON.parse(pm.request.body.raw).ips;",
+              "  check(Array.isArray(d.results) && d.count === expected.length && d.results.length === d.count, 'Wrong result count');",
+              "  for (const address of expected) {",
+              "    const row = d.results.find(item => item.ip === address);",
+              "    check(row && !row.error && [4, 6].includes(row.version), 'Missing or failed batch item');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Address Autocomplete | Search",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://autocomplete.geoverio.com/v1/autocomplete?q=100%20Main%20St&limit=4",
+        "description": "Inspect partial US street matches. The data can change over time.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  check(Array.isArray(d.suggestions) && d.count === d.suggestions.length && d.count <= 4, 'Invalid suggestion count');",
+              "  check(d.suggestions.every(item => typeof item.label === 'string'), 'Missing label');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sales Tax Finder | Estimate",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://tax.geoverio.com/v1/tax?address=100%20Main%20St%2C%20Chico%2C%20CA%2095928",
+        "description": "Check rate status before using the decimal rate. An unresolved address is not a zero rate.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  check(d.rate && typeof d.rate.status === 'string', 'Missing resolution status');",
+              "  if (d.rate.status === 'resolved') {",
+              "    const rate = d.rate.total_rate;",
+              "    check(Number.isFinite(rate) && rate >= 0 && rate <= 1, 'Invalid decimal rate');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payroll | Quick preview",
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://payroll.geoverio.com/v1/paycheck/quick?gross=2000&frequency=biweekly&state=TX",
+        "description": "Fictional pay for one period. Results are illustrative and depend on the current pay date.",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Expected response fields', () => {",
+              "  const d = pm.response.json();",
+              "  const check = (ok, reason) => { if (!ok) throw new Error(reason); };",
+              "  check(d.gross === 2000 && Number.isFinite(d.net_pay), 'Invalid gross or net pay');",
+              "  check(Array.isArray(d.taxes) && d.taxes.every(item => Number.isFinite(item.amount)), 'Invalid tax breakdown');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
